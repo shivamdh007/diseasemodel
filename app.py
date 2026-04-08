@@ -1,23 +1,29 @@
 from flask import Flask, request, jsonify
 import pickle
 import numpy as np
+import os
 
 app = Flask(__name__)
 
-# ✅ Load model safely
+# ✅ Load all required files safely
 try:
     model = pickle.load(open("model.pkl", "rb"))
     encoder = pickle.load(open("encoder.pkl", "rb"))
-    print("✅ Model and encoder loaded successfully")
+    recommendation_map = pickle.load(open("recommendation.pkl", "rb"))
+
+    print("✅ Model, encoder, and recommendation map loaded successfully")
+
 except Exception as e:
-    print("❌ Error loading model:", e)
+    print("❌ Error loading files:", e)
+
 
 # ✅ Home route
 @app.route("/")
 def home():
-    return "✅ Health AI API is running successfully!"
+    return "✅ Health AI API with Recommendation System is running!"
 
-# ✅ Prediction route
+
+# ✅ Prediction + Recommendation route
 @app.route("/predict", methods=["POST"])
 def predict():
     try:
@@ -26,7 +32,7 @@ def predict():
         # 🔍 Debug incoming data
         print("Received data:", data)
 
-        # ✅ Input validation
+        # ✅ Required fields validation
         required_fields = [
             "fever", "cough", "fatigue", "difficulty_breathing",
             "age", "gender", "blood_pressure", "cholesterol"
@@ -48,7 +54,7 @@ def predict():
         bp_map = {"Low": 0, "Normal": 1, "High": 2}
         chol_map = {"Normal": 0, "High": 1}
 
-        # ✅ Safe mapping (prevents crash)
+        # ✅ Safe mapping
         if data["blood_pressure"] not in bp_map:
             return jsonify({"error": "Invalid blood_pressure value"}), 400
 
@@ -58,7 +64,7 @@ def predict():
         bp = bp_map[data["blood_pressure"]]
         cholesterol = chol_map[data["cholesterol"]]
 
-        # ✅ Feature order MUST match training
+        # ✅ Feature array (must match training order)
         features = [[
             fever,
             cough,
@@ -70,16 +76,29 @@ def predict():
             cholesterol
         ]]
 
-        # ✅ Prediction
+        # ✅ Predict disease
         prediction = model.predict(features)
         disease = encoder.inverse_transform(prediction)[0]
 
-        # ✅ Confidence (optional but recommended)
+        # ✅ Confidence score
         confidence = max(model.predict_proba(features)[0]) * 100
 
+        # ✅ Get recommendations
+        recommendation = recommendation_map.get(disease, {})
+
+        medicine = recommendation.get("medicine", "Consult a doctor")
+        precautions = recommendation.get("precautions", "Stay safe and monitor symptoms")
+
+        # 🔹 Convert precautions to list if string
+        if isinstance(precautions, str):
+            precautions = [p.strip() for p in precautions.split(";")]
+
+        # ✅ Final response
         return jsonify({
             "predicted_disease": disease,
-            "confidence": round(confidence, 2)
+            "confidence": round(confidence, 2),
+            "medicine": medicine,
+            "precautions": precautions
         })
 
     except Exception as e:
@@ -89,4 +108,5 @@ def predict():
 
 # ✅ Run server
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)

@@ -59,5 +59,15 @@ model.fit(X, y)
 pickle.dump(model, open("model.pkl", "wb"))
 pickle.dump(label_encoder, open("encoder.pkl", "wb"))
 
+# Create recommendation map (example - customize as needed)
+recommendation_map = {
+    "Common Cold": {"medicine": "Rest and fluids", "precautions": "Stay warm, avoid cold drinks"},
+    "Flu": {"medicine": "Antiviral medication", "precautions": "Get vaccinated, wash hands"},
+    "Pneumonia": {"medicine": "Antibiotics", "precautions": "Seek medical help immediately"},
+    # Add more based on your diseases
+}
+
+pickle.dump(recommendation_map, open("recommendation.pkl", "wb"))
+
 print("✅ Model trained successfully!")
 
